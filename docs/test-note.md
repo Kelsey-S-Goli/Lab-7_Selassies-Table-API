@@ -16,6 +16,8 @@ The suite found these problems in the API. The brief does not allow changing the
 
 Both cases in item 1 are probed by `KnownGapsTest` and shown as skipped in every report. They do not fail the build,
 because a build that is always red gets ignored. When the API is fixed they turn into passes.
+**To close this gap:** make both endpoints return 409 for a taken table, then move the two tests to `TableConflictTest`
+and delete `KnownGapsTest`. Until then, review this item before each release.
 
 ## What is covered
 

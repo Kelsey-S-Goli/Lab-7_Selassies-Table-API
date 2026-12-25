@@ -21,13 +21,23 @@ With Docker only:
 docker compose -f docker/docker-compose.yml up --build --exit-code-from tests
 ```
 
-With JDK 21 and Maven, against an API that is already running:
+With JDK 21 and Maven. `mvn test` does not start the API: it needs one already running on
+`http://localhost:8080`, so port 8080 must be free.
 
-```bash
-mvn -f reservation-api/pom.xml spring-boot:run     # in one terminal
-mvn test                                           # in another; -Dbase.url=... for a different server
-mvn allure:report
-```
+1. In one terminal, start the API and wait for `Started RestaurantApiApplication`:
+
+   ```bash
+   mvn -f reservation-api/pom.xml spring-boot:run
+   ```
+
+2. In a second terminal, run the suite and build the report. To test a different server, add `-Dbase.url=...`:
+
+   ```bash
+   mvn test
+   mvn allure:report
+   ```
+
+3. Stop the API with `Ctrl+C` in the first terminal. It keeps everything in memory, so this also clears its data.
 
 Either way the report is `target/allure-report/index.html`.
 
@@ -37,7 +47,10 @@ Checking that the suite catches a fault (Bash, JDK 21 and Maven):
 bash fault-injection/run.sh retry-creates-duplicate
 ```
 
-For Postman, import `postman/selassies-table.postman_collection.json` and run the folders in order.
+For Postman, start the API as in step 1, then import `postman/selassies-table.postman_collection.json`. Its `baseUrl`
+variable is `http://localhost:8080`, the same as the suite; change it for a different server. Run the folders in order,
+from 1 to 5: each uses ids saved by the one before, and the last removes what the others created. If a run stops
+halfway, restart the API to get back to a clean state, and begin again at folder 1.
 
 ## Structure
 
@@ -66,4 +79,6 @@ fault-injection/         The improvement: deliberate faults the suite must catch
 docs/                    Test plan, test note and rationale
 ```
 
-The API is in this repository so that a change to it also runs the suite. The two share no code.
+The API is in this repository, imported with `git subtree`, so that a change to it also runs the suite: in a separate
+repository, an API push would not trigger this pipeline. The squash and merge commits near the start of the history are
+that import. The API and the suite share no code.
