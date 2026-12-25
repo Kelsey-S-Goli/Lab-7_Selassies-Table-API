@@ -35,6 +35,9 @@ public final class Contract {
             protected boolean matchesSafely(String body, Description mismatch) {
                 List<Error> errors = schema.validate(body, InputFormat.JSON,
                         context -> context.executionConfig(config -> config.formatAssertionsEnabled(true)));
+                if (!errors.isEmpty()) {
+                    mismatch.appendText(operation + " -> " + status + " broke the contract:");
+                }
                 errors.forEach(error -> mismatch.appendText("\n  - " + error));
                 return errors.isEmpty();
             }
@@ -53,7 +56,7 @@ public final class Contract {
         if (schema.isMissingNode()) {
             throw new IllegalArgumentException("The contract documents no JSON body for " + operation + " -> " + status);
         }
-        ObjectNode root = (ObjectNode) schema.deepCopy();
+        ObjectNode root = asObject(schema.deepCopy(), operation + " -> " + status);
         root.set("components", withEveryPropertyRequired(BASELINE.path("components")));
         return SCHEMAS.getSchema(root);
     }
@@ -61,10 +64,19 @@ public final class Contract {
     /** The generated spec never marks response properties as required, so without this a dropped field would pass. */
     private static JsonNode withEveryPropertyRequired(JsonNode components) {
         JsonNode copy = components.deepCopy();
-        copy.path("schemas").forEach(schema -> {
-            ArrayNode required = ((ObjectNode) schema).putArray("required");
+        copy.path("schemas").properties().forEach(entry -> {
+            ObjectNode schema = asObject(entry.getValue(), "components.schemas." + entry.getKey());
+            ArrayNode required = schema.putArray("required");
             schema.path("properties").propertyNames().forEach(required::add);
         });
         return copy;
+    }
+
+    private static ObjectNode asObject(JsonNode schema, String where) {
+        if (schema instanceof ObjectNode object) {
+            return object;
+        }
+        throw new IllegalStateException("The contract schema for " + where + " must be a JSON object, but is "
+                + schema.getNodeType());
     }
 }
