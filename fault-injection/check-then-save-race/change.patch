@@ -1,0 +1,23 @@
+--- a/src/main/java/com/selassies/table/service/BookingService.java
++++ b/src/main/java/com/selassies/table/service/BookingService.java
+@@ -53,7 +53,7 @@
+      * Creates a reservation exactly once per Idempotency-Key. Synchronised so that the key lookup, the conflict
+      * check and the save happen as one step: two simultaneous copies of a request cannot both pass the checks.
+      */
+-    public synchronized BookingResult book(String idempotencyKey, Long tableId, BookingRequest request) {
++    public BookingResult book(String idempotencyKey, Long tableId, BookingRequest request) {
+         requireValidKey(idempotencyKey);
+         String fingerprint = fingerprint(tableId, request);
+ 
+@@ -73,6 +73,11 @@
+                     + request.time() + " on " + request.date());
+         }
+ 
++        try {
++            Thread.sleep(100);
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++        }
+         Reservation saved = reservations.save(new Reservation(null, tableId, request.date(), request.time(),
+                 request.partySize(), request.guestName(), request.phone()));
+         idempotencyKeys.save(idempotencyKey, new IdempotencyRecord(fingerprint, saved));

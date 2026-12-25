@@ -45,3 +45,28 @@ jobs:
             reports/allure-results
             reports/surefire-reports
           if-no-files-found: error
+
+  # Proves a green suite means something: each fault is put into a scratch copy of the API and must be caught
+  fault-injection:
+    name: Fault check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        fault:
+          - retry-creates-duplicate
+          - taken-table-accepted
+          - check-then-save-race
+          - response-field-renamed
+          - waitlist-fields-added
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+      - name: Inject ${{ matrix.fault }}
+        run: bash fault-injection/run.sh ${{ matrix.fault }}

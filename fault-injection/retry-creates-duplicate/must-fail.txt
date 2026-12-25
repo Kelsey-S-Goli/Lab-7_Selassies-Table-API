@@ -1,0 +1,3 @@
+RetrySafetyTest.aRepeatedRequestCreatesNoDuplicate
+RetrySafetyTest.simultaneousCopiesCreateOneReservation
+RetrySafetyTest.refusesAReusedKey

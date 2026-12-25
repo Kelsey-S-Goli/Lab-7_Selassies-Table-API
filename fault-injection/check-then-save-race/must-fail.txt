@@ -1,0 +1,2 @@
+RetrySafetyTest.simultaneousCopiesCreateOneReservation
+TableConflictTest.simultaneousPartiesCannotShareATable

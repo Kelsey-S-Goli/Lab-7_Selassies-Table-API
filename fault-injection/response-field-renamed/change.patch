@@ -1,0 +1,9 @@
+--- a/src/main/java/com/selassies/table/dto/ReservationResponse.java
++++ b/src/main/java/com/selassies/table/dto/ReservationResponse.java
+@@ -4,5 +4,5 @@
+ import java.time.LocalTime;
+ 
+ public record ReservationResponse(Long id, Long tableId, LocalDate date, LocalTime time,
+-                                  int partySize, String guestName, String phone) {
++                                  int partySize, String guestName, String guestPhone) {
+ }

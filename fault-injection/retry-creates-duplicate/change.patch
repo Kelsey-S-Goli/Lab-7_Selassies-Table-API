@@ -1,0 +1,13 @@
+--- a/src/main/java/com/selassies/table/service/BookingService.java
++++ b/src/main/java/com/selassies/table/service/BookingService.java
+@@ -59,7 +59,9 @@
+ 
+         Optional<IdempotencyRecord> previous = idempotencyKeys.findByKey(idempotencyKey);
+         if (previous.isPresent()) {
+-            return replay(previous.get(), fingerprint);
++            Reservation copy = reservations.save(new Reservation(null, tableId, request.date(), request.time(),
++                    request.partySize(), request.guestName(), request.phone()));
++            return new BookingResult(ReservationService.toResponse(copy), true);
+         }
+ 
+         DiningTable table = tables.findById(tableId)

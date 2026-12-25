@@ -1,0 +1,3 @@
+TableConflictTest.aTakenTableIsRefused
+TableConflictTest.simultaneousPartiesCannotShareATable
+TableConflictTest.overlappingSittingsAreRefused

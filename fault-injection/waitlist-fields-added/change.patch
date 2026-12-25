@@ -1,0 +1,37 @@
+--- a/src/main/java/com/selassies/table/dto/ReservationResponse.java
++++ b/src/main/java/com/selassies/table/dto/ReservationResponse.java
+@@ -4,5 +4,5 @@
+ import java.time.LocalTime;
+ 
+ public record ReservationResponse(Long id, Long tableId, LocalDate date, LocalTime time,
+-                                  int partySize, String guestName, String phone) {
++                                  int partySize, String guestName, String phone, Integer waitlistPosition) {
+ }
+--- a/src/main/java/com/selassies/table/service/ReservationService.java
++++ b/src/main/java/com/selassies/table/service/ReservationService.java
+@@ -69,6 +69,6 @@
+ 
+     static ReservationResponse toResponse(Reservation r) {
+         return new ReservationResponse(r.getId(), r.getTableId(), r.getDate(), r.getTime(),
+-                r.getPartySize(), r.getGuestName(), r.getPhone());
++                r.getPartySize(), r.getGuestName(), r.getPhone(), 0);
+     }
+ }
+--- a/src/main/java/com/selassies/table/dto/TableResponse.java
++++ b/src/main/java/com/selassies/table/dto/TableResponse.java
+@@ -1,4 +1,4 @@
+ package com.selassies.table.dto;
+ 
+-public record TableResponse(Long id, String label, int seats, String area) {
++public record TableResponse(Long id, String label, int seats, String area, Integer waitlistLength) {
+ }
+--- a/src/main/java/com/selassies/table/service/TableService.java
++++ b/src/main/java/com/selassies/table/service/TableService.java
+@@ -39,6 +39,6 @@
+     }
+ 
+     static TableResponse toResponse(DiningTable t) {
+-        return new TableResponse(t.getId(), t.getLabel(), t.getSeats(), t.getArea());
++        return new TableResponse(t.getId(), t.getLabel(), t.getSeats(), t.getArea(), 0);
+     }
+ }
