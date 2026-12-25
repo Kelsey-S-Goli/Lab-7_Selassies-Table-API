@@ -1,0 +1,47 @@
+name: API tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    name: Reservation API suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run the suite against the API
+        id: suite
+        run: docker compose up --build --exit-code-from tests
+
+      # The remaining steps run even when tests fail: that is when the report matters most
+      - name: Summarise the run
+        if: ${{ !cancelled() }}
+        run: python3 scripts/summary.py reports/allure-results "${{ steps.suite.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Show the API log
+        if: failure()
+        run: docker compose logs api
+
+      - name: Publish the Allure report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report
+          path: reports/allure-report/index.html
+          if-no-files-found: error
+
+      - name: Publish the raw results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: |
+            reports/allure-results
+            reports/surefire-reports
+          if-no-files-found: error
