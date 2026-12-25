@@ -1,0 +1,9 @@
+{
+  "valid": { "label": "T9", "seats": 4, "area": "Terrace" },
+  "changed": { "label": "T10", "seats": 6, "area": "Window" },
+  "invalid": [
+    { "field": "label", "problem": "blank", "change": { "label": " " } },
+    { "field": "seats", "problem": "zero", "change": { "seats": 0 } },
+    { "field": "area", "problem": "missing", "change": { "area": null } }
+  ]
+}

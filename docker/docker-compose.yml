@@ -1,0 +1,18 @@
+# From the project root: docker compose -f docker/docker-compose.yml up --build --exit-code-from tests
+services:
+  api:
+    build:
+      context: ../reservation-api
+      dockerfile: ../docker/api.Dockerfile
+
+  tests:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      BASE_URL: http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - ../target:/suite/target

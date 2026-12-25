@@ -1,7 +1,6 @@
 target/
-reports/
+.allure/
 .idea/
 .vscode/
 *.iml
 .DS_Store
-.allure/

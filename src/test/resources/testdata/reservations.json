@@ -1,0 +1,26 @@
+{
+  "valid": {"time": "19:00", "partySize": 2, "guestName": "Ama Owusu", "phone": "0244000111"},
+  "secondParty": {"time": "19:00", "partySize": 2, "guestName": "Kofi Mensah", "phone": "0201234567"},
+  "invalidForOriginalEndpoints": [
+    {"field": "tableId", "problem": "missing", "change": {"tableId": null}},
+    {"field": "date", "problem": "missing", "change": {"date": null}},
+    {"field": "date", "problem": "malformed", "change": {"date": "15-01-2027"}},
+    {"field": "time", "problem": "missing", "change": {"time": null}},
+    {"field": "partySize", "problem": "zero", "change": {"partySize": 0}},
+    {"field": "guestName", "problem": "blank", "change": {"guestName": " "}},
+    {"field": "phone", "problem": "empty", "change": {"phone": ""}}
+  ],
+  "invalidForBooking": [
+    {"field": "date", "problem": "missing", "change": {"date": null}},
+    {"field": "date", "problem": "in the past", "change": {"date": "2020-01-15"}},
+    {"field": "date", "problem": "malformed", "change": {"date": "15-01-2027"}},
+    {"field": "time", "problem": "missing", "change": {"time": null}},
+    {"field": "time", "problem": "malformed", "change": {"time": "7pm"}},
+    {"field": "partySize", "problem": "zero", "change": {"partySize": 0}},
+    {"field": "partySize", "problem": "above the limit of 20", "change": {"partySize": 21}},
+    {"field": "partySize", "problem": "larger than the table", "change": {"partySize": 5}},
+    {"field": "guestName", "problem": "blank", "change": {"guestName": " "}},
+    {"field": "guestName", "problem": "over 100 characters", "change": {"guestName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+    {"field": "phone", "problem": "not a phone number", "change": {"phone": "call me"}}
+  ]
+}

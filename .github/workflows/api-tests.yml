@@ -16,34 +16,18 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Run the suite against the API
-        id: suite
-        run: docker compose up --build --exit-code-from tests
+        run: docker compose -f docker/docker-compose.yml up --build --exit-code-from tests
 
-      # The remaining steps run even when tests fail: that is when the report matters most
-      - name: Summarise the run
-        if: ${{ !cancelled() }}
-        run: python3 scripts/summary.py reports/allure-results "${{ steps.suite.outcome }}" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Show the API log
-        if: failure()
-        run: docker compose logs api
-
-      - name: Publish the Allure report
+      # Runs even when tests fail: that is when the report matters most
+      - name: Publish the Allure report and raw results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: allure-report
-          path: reports/allure-report/index.html
-          if-no-files-found: error
-
-      - name: Publish the raw results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-results
           path: |
-            reports/allure-results
-            reports/surefire-reports
+            target/allure-report/index.html
+            target/allure-results
+            target/surefire-reports
           if-no-files-found: error
 
   # Proves a green suite means something: each fault is put into a scratch copy of the API and must be caught
