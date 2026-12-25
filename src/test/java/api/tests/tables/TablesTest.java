@@ -28,13 +28,13 @@ class TablesTest extends BaseTest {
     @Test
     @DisplayName("GET lists the tables")
     void listsTables() {
-        long id = newTable(4);
+        int id = newTable(TABLE_SEATS);
 
         api().get("/api/tables").then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
                 .body(conformsTo("GET /api/tables", 200))
-                .body("id", hasItem((int) id));
+                .body("id", hasItem(id));
     }
 
     @Test
@@ -65,13 +65,13 @@ class TablesTest extends BaseTest {
     @Test
     @DisplayName("PUT changes a table")
     void updatesATable() {
-        long id = newTable(2);
+        int id = newTable(TABLE_SEATS);
 
         api().body(Table.changed()).put("/api/tables/{id}", id).then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
                 .body(conformsTo("PUT /api/tables/{id}", 200))
-                .body("id", equalTo((int) id))
+                .body("id", equalTo(id))
                 .body("label", equalTo("T10"))
                 .body("seats", equalTo(6))
                 .body("area", equalTo("Window"));
@@ -82,7 +82,7 @@ class TablesTest extends BaseTest {
     @Test
     @DisplayName("DELETE removes a table: 204 with no body, then 404")
     void deletesATable() {
-        long id = newTable(2);
+        int id = newTable(TABLE_SEATS);
 
         api().delete("/api/tables/{id}", id).then().statusCode(204).body(emptyString());
 
@@ -95,7 +95,7 @@ class TablesTest extends BaseTest {
     @DisplayName("POST and PUT refuse an invalid table and name the field")
     @MethodSource("invalidTables")
     void refusesAnInvalidTable(InvalidInput invalid) {
-        long id = newTable(2);
+        int id = newTable(TABLE_SEATS);
         String body = invalid.applyTo(Table.valid());
 
         assertError(createTable(body), "POST /api/tables", 400, invalid.field());

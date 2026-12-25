@@ -3,6 +3,7 @@ package api.base;
 import api.models.Reservation;
 import api.models.Table;
 import api.specs.RequestSpecs;
+import api.utils.TestDataReader;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -44,7 +46,9 @@ public abstract class BaseTest {
     protected static final String RESERVE = "POST /api/tables/{tableId}/reservations";
     protected static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     protected static final String REPLAYED = "Idempotent-Replayed";
-    protected static final long UNKNOWN_ID = 999_999_999L;
+    protected static final int UNKNOWN_ID = 999_999_999;
+    /** The size of table most tests book. */
+    protected static final int TABLE_SEATS = 4;
 
     static {
         RestAssured.baseURI = baseUrl();
@@ -52,8 +56,13 @@ public abstract class BaseTest {
 
     private static boolean reachable;
 
-    private final List<Long> tables = new ArrayList<>();
-    private final List<Long> reservations = new ArrayList<>();
+    /** Fixed once per test, so a long run never goes stale and one test never sees two dates at midnight. */
+    protected final LocalDate date = LocalDate.now().plusDays(30);
+    protected final Reservation firstParty = Reservation.valid(date);
+    protected final Reservation secondParty = Reservation.secondParty(date);
+
+    private final List<Integer> tables = new ArrayList<>();
+    private final List<Integer> reservations = new ArrayList<>();
 
     /** Per test, not per class: Allure only records per-test failures, and an unreachable API must turn the report red. */
     @BeforeEach
@@ -83,19 +92,19 @@ public abstract class BaseTest {
 
     protected Response createTable(Object body) { return tracked(tables, api().body(body).post("/api/tables")); }
 
-    protected long newTable(int seats) {
+    protected int newTable(int seats) {
         return createTable(Table.valid().withSeats(seats))
-                .then().statusCode(201).extract().jsonPath().getLong("id");
+                .then().statusCode(201).extract().jsonPath().getInt("id");
     }
 
     /** The new, retry-safe endpoint. */
-    protected Response reserve(long tableId, String key, Object body) {
+    protected Response reserve(int tableId, String key, Object body) {
         return tracked(reservations, api().header(IDEMPOTENCY_KEY, key).body(body)
                 .post("/api/tables/{tableId}/reservations", tableId));
     }
 
-    protected long reserved(long tableId, Reservation booking) {
-        return reserve(tableId, newKey(), booking).then().statusCode(201).extract().jsonPath().getLong("id");
+    protected int reserveAndGetId(int tableId, Reservation booking) {
+        return reserve(tableId, newKey(), booking).then().statusCode(201).extract().jsonPath().getInt("id");
     }
 
     /** The original endpoint, which takes the table in the body and has no Idempotency-Key. */
@@ -104,13 +113,13 @@ public abstract class BaseTest {
     }
 
     /** Every reservation the API holds for one table on one date: the evidence for "no duplicate was created". */
-    protected static List<Integer> reservationIdsFor(long tableId, Reservation booking) {
+    protected static List<Integer> reservationIdsFor(int tableId, Reservation booking) {
         return api().queryParam("date", booking.date()).get("/api/reservations")
                 .then().statusCode(200).extract().jsonPath().getList("findAll { it.tableId == " + tableId + " }.id");
     }
 
     /** Sends one request per key/body pair, all at the same moment, and returns the responses. */
-    protected List<Response> reserveSimultaneously(long tableId, List<String> keys, List<Reservation> bodies) throws Exception {
+    protected List<Response> reserveSimultaneously(int tableId, List<String> keys, List<Reservation> bodies) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(keys.size())) {
             List<Future<Response>> sent = IntStream.range(0, keys.size()).mapToObj(i -> pool.submit((Callable<Response>) () -> {
@@ -145,9 +154,9 @@ public abstract class BaseTest {
     }
 
     /** Asserts every contract field of a reservation, leaving any field the contract does not mention alone. */
-    protected static ValidatableResponse assertReservation(ValidatableResponse then, long tableId, Reservation expected) {
+    protected static ValidatableResponse assertReservation(ValidatableResponse then, int tableId, Reservation expected) {
         return then
-                .body("tableId", equalTo((int) tableId))
+                .body("tableId", equalTo(tableId))
                 .body("date", equalTo(expected.date()))
                 .body("time", equalTo(expected.time() + ":00"))
                 .body("partySize", equalTo(expected.partySize()))
@@ -158,17 +167,17 @@ public abstract class BaseTest {
     /** From config/dev.properties, unless -Dbase.url is given. */
     private static String baseUrl() {
         Properties config = new Properties();
-        try (InputStream in = BaseTest.class.getResourceAsStream("/config/dev.properties")) {
+        try (InputStream in = TestDataReader.open("/config/dev.properties")) {
             config.load(in);
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw new UncheckedIOException("Could not read config/dev.properties", e);
         }
         return System.getProperty("base.url", config.getProperty("base.url"));
     }
 
-    private static Response tracked(List<Long> created, Response response) {
+    private static Response tracked(List<Integer> created, Response response) {
         if (response.statusCode() == 201) {
-            created.add(response.jsonPath().getLong("id"));
+            created.add(response.jsonPath().getInt("id"));
         }
         return response;
     }

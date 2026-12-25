@@ -26,79 +26,81 @@ import static org.hamcrest.Matchers.hasSize;
 @DisplayName("Table conflicts")
 class TableConflictTest extends BaseTest {
 
-    private static final Reservation SECOND_PARTY = Reservation.secondParty();
-
     @Test
     @DisplayName("PROOF: a table already taken for the slot is refused with 409 and the first party keeps it")
     void aTakenTableIsRefused() {
-        long table = newTable(4);
-        int first = (int) reserved(table, Reservation.valid());
+        int tableId = newTable(TABLE_SEATS);
+        int firstReservationId = reserveAndGetId(tableId, firstParty);
 
-        assertError(reserve(table, newKey(), SECOND_PARTY), RESERVE, 409);
+        assertError(reserve(tableId, newKey(), secondParty), RESERVE, 409);
 
-        assertThat("reservations held for the table", reservationIdsFor(table, SECOND_PARTY), contains(first));
-        assertReservation(api().get("/api/reservations/{id}", first).then().statusCode(200), table, Reservation.valid());
+        assertThat("reservations held for the table", reservationIdsFor(tableId, secondParty), contains(firstReservationId));
+        assertReservation(api().get("/api/reservations/{id}", firstReservationId).then().statusCode(200), tableId, firstParty);
     }
 
     @Test
     @DisplayName("Ten parties asking for one table at the same moment: exactly one gets it")
     void simultaneousPartiesCannotShareATable() throws Exception {
-        long table = newTable(4);
-        List<Reservation> parties = IntStream.range(0, 10).mapToObj(i -> Reservation.valid().by("Party " + i)).toList();
+        int tableId = newTable(TABLE_SEATS);
+        List<Reservation> parties = IntStream.range(0, 10).mapToObj(i -> firstParty.forGuest("Party " + i)).toList();
 
-        List<Response> responses = reserveSimultaneously(table, Stream.generate(BaseTest::newKey).limit(10).toList(), parties);
+        List<Response> responses = reserveSimultaneously(tableId, Stream.generate(BaseTest::newKey).limit(10).toList(), parties);
 
         assertThat("accepted", responses.stream().filter(r -> r.statusCode() == 201).toList(), hasSize(1));
         assertThat("refused", responses.stream().filter(r -> r.statusCode() == 409).toList(), hasSize(9));
-        assertThat("reservations held for the table", reservationIdsFor(table, Reservation.valid()), hasSize(1));
+        assertThat("reservations held for the table", reservationIdsFor(tableId, firstParty), hasSize(1));
     }
 
     @ParameterizedTest(name = "{0} minutes from an existing booking")
     @DisplayName("A booking that overlaps the two-hour sitting is refused")
     @ValueSource(ints = {-119, -1, 1, 119})
     void overlappingSittingsAreRefused(int minutes) {
-        long table = newTable(4);
-        reserved(table, Reservation.valid());
+        int tableId = newTable(TABLE_SEATS);
+        reserveAndGetId(tableId, firstParty);
 
-        assertError(reserve(table, newKey(), SECOND_PARTY.at(LocalTime.parse(Reservation.valid().time()).plusMinutes(minutes))), RESERVE, 409);
+        assertError(reserve(tableId, newKey(), secondPartyArriving(minutes)), RESERVE, 409);
     }
 
     @ParameterizedTest(name = "{0} minutes from an existing booking")
     @DisplayName("A back-to-back sitting is accepted")
     @ValueSource(ints = {-120, 120})
     void backToBackSittingsAreAccepted(int minutes) {
-        long table = newTable(4);
-        reserved(table, Reservation.valid());
+        int tableId = newTable(TABLE_SEATS);
+        reserveAndGetId(tableId, firstParty);
 
-        reserve(table, newKey(), SECOND_PARTY.at(LocalTime.parse(Reservation.valid().time()).plusMinutes(minutes))).then().statusCode(201);
+        reserve(tableId, newKey(), secondPartyArriving(minutes)).then().statusCode(201);
     }
 
     @Test
     @DisplayName("The same slot on another table, or another day, is not a conflict")
     void otherTablesAndDaysAreUnaffected() {
-        long table = newTable(4);
-        reserved(table, Reservation.valid());
+        int tableId = newTable(TABLE_SEATS);
+        reserveAndGetId(tableId, firstParty);
 
-        reserve(newTable(4), newKey(), SECOND_PARTY).then().statusCode(201);
-        reserve(table, newKey(), SECOND_PARTY.on(Reservation.DATE.plusDays(1))).then().statusCode(201);
+        reserve(newTable(TABLE_SEATS), newKey(), secondParty).then().statusCode(201);
+        reserve(tableId, newKey(), secondParty.onDate(date.plusDays(1))).then().statusCode(201);
     }
 
     @Test
     @DisplayName("A reservation made through the original endpoint also blocks the table")
     void reservationsFromTheOriginalEndpointCount() {
-        long table = newTable(4);
-        createReservation(Reservation.valid().onTable(table)).then().statusCode(201);
+        int tableId = newTable(TABLE_SEATS);
+        createReservation(firstParty.onTable(tableId)).then().statusCode(201);
 
-        assertError(reserve(table, newKey(), SECOND_PARTY), RESERVE, 409);
+        assertError(reserve(tableId, newKey(), secondParty), RESERVE, 409);
     }
 
     @Test
     @DisplayName("Cancelling a reservation frees the table")
     void cancellingFreesTheTable() {
-        long table = newTable(4);
-        long first = reserved(table, Reservation.valid());
-        api().delete("/api/reservations/{id}", first).then().statusCode(204);
+        int tableId = newTable(TABLE_SEATS);
+        int firstReservationId = reserveAndGetId(tableId, firstParty);
+        api().delete("/api/reservations/{id}", firstReservationId).then().statusCode(204);
 
-        reserve(table, newKey(), SECOND_PARTY).then().statusCode(201);
+        reserve(tableId, newKey(), secondParty).then().statusCode(201);
+    }
+
+    private Reservation secondPartyArriving(int minutesAfterFirst) {
+        return secondParty.atTime(LocalTime.parse(firstParty.time()).plusMinutes(minutesAfterFirst));
     }
 }

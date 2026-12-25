@@ -28,18 +28,17 @@ class ReserveTableTest extends BaseTest {
     @Test
     @DisplayName("A free table is reserved: 201, Location, full body, and readable afterwards")
     void reservesAFreeTable() {
-        long table = newTable(4);
-        Reservation booking = Reservation.valid();
+        int tableId = newTable(TABLE_SEATS);
 
-        var created = reserve(table, newKey(), booking);
+        var created = reserve(tableId, newKey(), firstParty);
 
         int id = assertReservation(created.then()
                 .statusCode(201)
                 .contentType(ContentType.JSON)
                 .header(REPLAYED, nullValue())
-                .body(conformsTo(RESERVE, 201)), table, booking).extract().path("id");
+                .body(conformsTo(RESERVE, 201)), tableId, firstParty).extract().path("id");
         created.then().header("Location", endsWith("/api/reservations/" + id));
-        assertReservation(api().get(created.header("Location")).then().statusCode(200).body("id", equalTo(id)), table, booking);
+        assertReservation(api().get(created.header("Location")).then().statusCode(200).body("id", equalTo(id)), tableId, firstParty);
     }
 
     static List<InvalidInput> invalidBookings() {
@@ -50,23 +49,25 @@ class ReserveTableTest extends BaseTest {
     @DisplayName("Invalid input is 400, names the field and reserves nothing")
     @MethodSource("invalidBookings")
     void refusesInvalidInput(InvalidInput invalid) {
-        long table = newTable(4);
+        int tableId = newTable(TABLE_SEATS);
 
-        assertError(reserve(table, newKey(), invalid.applyTo(Reservation.valid())), RESERVE, 400, invalid.field());
+        assertError(reserve(tableId, newKey(), invalid.applyTo(firstParty)), RESERVE, 400, invalid.field());
 
-        assertThat(reservationIdsFor(table, Reservation.valid()), empty());
+        assertThat(reservationIdsFor(tableId, firstParty), empty());
     }
 
     @Test
     @DisplayName("A party that exactly fills the table is accepted")
     void acceptsAPartyThatFillsTheTable() {
-        reserve(newTable(4), newKey(), Reservation.valid().forParty(4)).then().statusCode(201).body("partySize", equalTo(4));
+        reserve(newTable(TABLE_SEATS), newKey(), firstParty.withPartySize(TABLE_SEATS)).then()
+                .statusCode(201)
+                .body("partySize", equalTo(TABLE_SEATS));
     }
 
     @Test
     @DisplayName("An unknown table is 404")
     void refusesAnUnknownTable() {
-        assertError(reserve(UNKNOWN_ID, newKey(), Reservation.valid()), RESERVE, 404)
+        assertError(reserve(UNKNOWN_ID, newKey(), firstParty), RESERVE, 404)
                 .body("message", containsString(String.valueOf(UNKNOWN_ID)));
     }
 }

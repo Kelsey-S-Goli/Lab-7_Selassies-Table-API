@@ -33,11 +33,10 @@ class ReservationsTest extends BaseTest {
     @Test
     @DisplayName("GET lists every reservation, and ?date= narrows it to one day")
     void listsReservations() {
-        long table = newTable(4);
-        Reservation first = Reservation.valid();
-        Reservation nextDay = first.on(Reservation.DATE.plusDays(1));
-        int firstId = (int) reserved(table, first);
-        int nextDayId = (int) reserved(table, nextDay);
+        int tableId = newTable(TABLE_SEATS);
+        Reservation nextDay = firstParty.onDate(date.plusDays(1));
+        int firstId = reserveAndGetId(tableId, firstParty);
+        int nextDayId = reserveAndGetId(tableId, nextDay);
 
         api().get("/api/reservations").then()
                 .statusCode(200)
@@ -45,11 +44,11 @@ class ReservationsTest extends BaseTest {
                 .body(conformsTo("GET /api/reservations", 200))
                 .body("id", hasItems(firstId, nextDayId));
 
-        api().queryParam("date", first.date()).get("/api/reservations").then()
+        api().queryParam("date", firstParty.date()).get("/api/reservations").then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
                 .body(conformsTo("GET /api/reservations", 200))
-                .body("date", everyItem(equalTo(first.date())))
+                .body("date", everyItem(equalTo(firstParty.date())))
                 .body("id", hasItem(firstId))
                 .body("id", not(hasItem(nextDayId)));
     }
@@ -63,43 +62,43 @@ class ReservationsTest extends BaseTest {
     @Test
     @DisplayName("POST creates a reservation and returns its Location, which can be read back")
     void createsAReservation() {
-        long table = newTable(4);
-        Reservation booking = Reservation.valid().onTable(table);
+        int tableId = newTable(TABLE_SEATS);
+        Reservation booking = firstParty.onTable(tableId);
 
         var created = createReservation(booking);
 
         int id = assertReservation(created.then()
                 .statusCode(201)
                 .contentType(ContentType.JSON)
-                .body(conformsTo("POST /api/reservations", 201)), table, booking).extract().path("id");
+                .body(conformsTo("POST /api/reservations", 201)), tableId, booking).extract().path("id");
         created.then().header("Location", endsWith("/api/reservations/" + id));
         assertReservation(api().get(created.header("Location")).then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
                 .body(conformsTo("GET /api/reservations/{id}", 200))
-                .body("id", equalTo(id)), table, booking);
+                .body("id", equalTo(id)), tableId, booking);
     }
 
     @Test
     @DisplayName("PUT changes a reservation")
     void updatesAReservation() {
-        long table = newTable(4);
-        long id = reserved(table, Reservation.valid());
-        Reservation changed = Reservation.valid().onTable(table).at(LocalTime.of(12, 30)).forParty(3).by("Kofi Mensah");
+        int tableId = newTable(TABLE_SEATS);
+        int id = reserveAndGetId(tableId, firstParty);
+        Reservation changed = firstParty.onTable(tableId).atTime(LocalTime.of(12, 30)).withPartySize(3).forGuest("Kofi Mensah");
 
         assertReservation(api().body(changed).put("/api/reservations/{id}", id).then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
                 .body(conformsTo("PUT /api/reservations/{id}", 200))
-                .body("id", equalTo((int) id)), table, changed);
+                .body("id", equalTo(id)), tableId, changed);
 
-        assertReservation(api().get("/api/reservations/{id}", id).then().statusCode(200), table, changed);
+        assertReservation(api().get("/api/reservations/{id}", id).then().statusCode(200), tableId, changed);
     }
 
     @Test
     @DisplayName("DELETE cancels a reservation: 204 with no body, then 404")
     void cancelsAReservation() {
-        long id = reserved(newTable(4), Reservation.valid());
+        int id = reserveAndGetId(newTable(TABLE_SEATS), firstParty);
 
         api().delete("/api/reservations/{id}", id).then().statusCode(204).body(emptyString());
 
@@ -114,20 +113,20 @@ class ReservationsTest extends BaseTest {
     @DisplayName("POST and PUT refuse an invalid reservation and name the field")
     @MethodSource("invalidReservations")
     void refusesAnInvalidReservation(InvalidInput invalid) {
-        long table = newTable(4);
-        long id = reserved(table, Reservation.valid());
-        String body = invalid.applyTo(Reservation.valid().onTable(table));
+        int tableId = newTable(TABLE_SEATS);
+        int id = reserveAndGetId(tableId, firstParty);
+        String body = invalid.applyTo(firstParty.onTable(tableId));
 
         assertError(createReservation(body), "POST /api/reservations", 400, invalid.field());
         assertError(api().body(body).put("/api/reservations/{id}", id), "PUT /api/reservations/{id}", 400, invalid.field());
-        assertReservation(api().get("/api/reservations/{id}", id).then().statusCode(200), table, Reservation.valid());
+        assertReservation(api().get("/api/reservations/{id}", id).then().statusCode(200), tableId, firstParty);
     }
 
     @Test
     @DisplayName("POST and PUT for an unknown table are 404")
     void refusesAnUnknownTable() {
-        long id = reserved(newTable(4), Reservation.valid());
-        Reservation body = Reservation.valid().onTable(UNKNOWN_ID);
+        int id = reserveAndGetId(newTable(TABLE_SEATS), firstParty);
+        Reservation body = firstParty.onTable(UNKNOWN_ID);
 
         assertError(createReservation(body), "POST /api/reservations", 404);
         assertError(api().body(body).put("/api/reservations/{id}", id), "PUT /api/reservations/{id}", 404);
@@ -137,7 +136,7 @@ class ReservationsTest extends BaseTest {
     @DisplayName("An unknown reservation is 404")
     @CsvSource({"GET", "PUT", "DELETE"})
     void unknownReservation(String method) {
-        Reservation body = Reservation.valid().onTable(newTable(4));
+        Reservation body = firstParty.onTable(newTable(TABLE_SEATS));
 
         assertError(api().body(body).request(method, "/api/reservations/{id}", UNKNOWN_ID),
                 method + " /api/reservations/{id}", 404).body("message", containsString(String.valueOf(UNKNOWN_ID)));
@@ -147,7 +146,7 @@ class ReservationsTest extends BaseTest {
     @DisplayName("A non-numeric reservation id is 400")
     @CsvSource({"GET", "PUT", "DELETE"})
     void nonNumericId(String method) {
-        Reservation body = Reservation.valid().onTable(newTable(4));
+        Reservation body = firstParty.onTable(newTable(TABLE_SEATS));
 
         assertError(api().body(body).request(method, "/api/reservations/{id}", "abc"),
                 method + " /api/reservations/{id}", 400, "id");

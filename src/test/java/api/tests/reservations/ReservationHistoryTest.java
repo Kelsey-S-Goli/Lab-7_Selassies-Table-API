@@ -21,9 +21,9 @@ class ReservationHistoryTest extends BaseTest {
     @Test
     @DisplayName("Records create, update and cancel in order, and survives the cancellation")
     void survivesCancellation() {
-        long table = newTable(4);
-        long id = reserved(table, Reservation.valid());
-        api().body(Reservation.valid().onTable(table).forParty(3)).put("/api/reservations/{id}", id).then().statusCode(200);
+        int tableId = newTable(TABLE_SEATS);
+        int id = reserveAndGetId(tableId, firstParty);
+        api().body(firstParty.onTable(tableId).withPartySize(3)).put("/api/reservations/{id}", id).then().statusCode(200);
         api().delete("/api/reservations/{id}", id).then().statusCode(204);
 
         api().get("/api/reservations/{id}/history", id).then()
@@ -31,7 +31,7 @@ class ReservationHistoryTest extends BaseTest {
                 .contentType(ContentType.JSON)
                 .body(conformsTo(HISTORY, 200))
                 .body("type", contains("CREATED", "UPDATED", "CANCELLED"))
-                .body("reservation.id", everyItem(equalTo((int) id)))
+                .body("reservation.id", everyItem(equalTo(id)))
                 .body("reservation.partySize", contains(2, 3, 3));
     }
 

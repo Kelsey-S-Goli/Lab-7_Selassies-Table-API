@@ -32,90 +32,88 @@ class RetrySafetyTest extends BaseTest {
     @Test
     @DisplayName("PROOF: a repeated request returns the original reservation and creates no duplicate")
     void aRepeatedRequestCreatesNoDuplicate() {
-        long table = newTable(4);
+        int tableId = newTable(TABLE_SEATS);
         String key = newKey();
-        Reservation booking = Reservation.valid();
 
-        Response first = reserve(table, key, booking);
+        Response first = reserve(tableId, key, firstParty);
         first.then().statusCode(201).header(REPLAYED, nullValue());
         int id = first.path("id");
 
         for (int retry = 1; retry <= 3; retry++) {
-            assertReservation(reserve(table, key, booking).then()
+            assertReservation(reserve(tableId, key, firstParty).then()
                     .statusCode(201)
                     .contentType(ContentType.JSON)
                     .header(REPLAYED, equalTo("true"))
                     .header("Location", equalTo(first.header("Location")))
                     .body(conformsTo(RESERVE, 201))
-                    .body("id", equalTo(id)), table, booking);
+                    .body("id", equalTo(id)), tableId, firstParty);
         }
 
-        assertThat("reservations held for the table", reservationIdsFor(table, booking), contains(id));
+        assertThat("reservations held for the table", reservationIdsFor(tableId, firstParty), contains(id));
         api().get("/api/reservations/{id}/history", id).then().statusCode(200).body("type", contains("CREATED"));
     }
 
     @Test
     @DisplayName("Twenty copies of one request sent at the same moment create exactly one reservation")
     void simultaneousCopiesCreateOneReservation() throws Exception {
-        long table = newTable(4);
-        Reservation booking = Reservation.valid();
+        int tableId = newTable(TABLE_SEATS);
 
-        List<Response> responses = reserveSimultaneously(table,
-                Collections.nCopies(20, newKey()), Collections.nCopies(20, booking));
+        List<Response> responses = reserveSimultaneously(tableId,
+                Collections.nCopies(20, newKey()), Collections.nCopies(20, firstParty));
 
         assertThat("status codes", responses.stream().map(Response::statusCode).distinct().toList(), contains(201));
         assertThat("distinct ids", responses.stream().map(r -> r.<Integer>path("id")).distinct().toList(), hasSize(1));
         assertThat("replays", responses.stream().filter(r -> "true".equals(r.header(REPLAYED))).toList(), hasSize(19));
-        assertThat("reservations held for the table", reservationIdsFor(table, booking), hasSize(1));
+        assertThat("reservations held for the table", reservationIdsFor(tableId, firstParty), hasSize(1));
     }
 
     @Test
     @DisplayName("Reusing a key for a different request is 422 and changes nothing")
     void refusesAReusedKey() {
-        long table = newTable(4);
+        int tableId = newTable(TABLE_SEATS);
         String key = newKey();
-        int id = reserve(table, key, Reservation.valid()).then().statusCode(201).extract().path("id");
+        int id = reserve(tableId, key, firstParty).then().statusCode(201).extract().path("id");
 
-        assertError(reserve(table, key, Reservation.valid().forParty(3)), RESERVE, 422);
+        assertError(reserve(tableId, key, firstParty.withPartySize(3)), RESERVE, 422);
 
-        assertThat(reservationIdsFor(table, Reservation.valid()), contains(id));
+        assertThat(reservationIdsFor(tableId, firstParty), contains(id));
         api().get("/api/reservations/{id}", id).then().statusCode(200).body("partySize", equalTo(2));
     }
 
     @Test
     @DisplayName("A refused attempt does not use up its key: the same retry succeeds once the table is free")
     void aRefusedAttemptDoesNotUseUpItsKey() {
-        long table = newTable(4);
-        long blocker = reserved(table, Reservation.valid());
+        int tableId = newTable(TABLE_SEATS);
+        int blockingReservationId = reserveAndGetId(tableId, firstParty);
         String key = newKey();
-        Reservation wanted = Reservation.valid().by("Kofi Mensah");
-        assertError(reserve(table, key, wanted), RESERVE, 409);
-        api().delete("/api/reservations/{id}", blocker).then().statusCode(204);
+        Reservation wanted = firstParty.forGuest("Kofi Mensah");
+        assertError(reserve(tableId, key, wanted), RESERVE, 409);
+        api().delete("/api/reservations/{id}", blockingReservationId).then().statusCode(204);
 
-        Response retried = reserve(table, key, wanted);
+        Response retried = reserve(tableId, key, wanted);
 
-        assertReservation(retried.then().statusCode(201).header(REPLAYED, nullValue()), table, wanted);
+        assertReservation(retried.then().statusCode(201).header(REPLAYED, nullValue()), tableId, wanted);
     }
 
     @Test
     @DisplayName("A request without an Idempotency-Key is 400 and reserves nothing")
     void refusesAMissingKey() {
-        long table = newTable(4);
+        int tableId = newTable(TABLE_SEATS);
 
-        assertError(api().body(Reservation.valid()).post("/api/tables/{tableId}/reservations", table),
+        assertError(api().body(firstParty).post("/api/tables/{tableId}/reservations", tableId),
                 RESERVE, 400, IDEMPOTENCY_KEY);
 
-        assertThat(reservationIdsFor(table, Reservation.valid()), empty());
+        assertThat(reservationIdsFor(tableId, firstParty), empty());
     }
 
     @ParameterizedTest(name = "a key of {0} characters")
     @DisplayName("An empty or over-long Idempotency-Key is 400 and reserves nothing")
     @ValueSource(ints = {0, 101})
     void refusesAnInvalidKey(int length) {
-        long table = newTable(4);
+        int tableId = newTable(TABLE_SEATS);
 
-        assertError(reserve(table, "k".repeat(length), Reservation.valid()), RESERVE, 400, IDEMPOTENCY_KEY);
+        assertError(reserve(tableId, "k".repeat(length), firstParty), RESERVE, 400, IDEMPOTENCY_KEY);
 
-        assertThat(reservationIdsFor(table, Reservation.valid()), empty());
+        assertThat(reservationIdsFor(tableId, firstParty), empty());
     }
 }

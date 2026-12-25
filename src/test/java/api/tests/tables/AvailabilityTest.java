@@ -25,27 +25,28 @@ class AvailabilityTest extends BaseTest {
     @Test
     @DisplayName("Lists only tables that are free and big enough")
     void listsOnlyFreeTablesThatFit() {
-        int free = (int) newTable(4);
-        int taken = (int) newTable(4);
-        int tooSmall = (int) newTable(2);
-        Reservation booking = Reservation.valid().forParty(4);
-        reserved(taken, booking);
+        int freeTableId = newTable(TABLE_SEATS);
+        int takenTableId = newTable(TABLE_SEATS);
+        int tooSmallTableId = newTable(TABLE_SEATS - 1);
+        Reservation booking = firstParty.withPartySize(TABLE_SEATS);
+        reserveAndGetId(takenTableId, booking);
 
-        api().queryParam("date", booking.date()).queryParam("time", booking.time()).queryParam("partySize", 4)
+        api().queryParam("date", booking.date()).queryParam("time", booking.time()).queryParam("partySize", booking.partySize())
                 .get("/api/tables/availability").then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
                 .body(conformsTo(AVAILABILITY, 200))
-                .body("id", hasItem(free))
-                .body("id", not(hasItem(taken)))
-                .body("id", not(hasItem(tooSmall)));
+                .body("id", hasItem(freeTableId))
+                .body("id", not(hasItem(takenTableId)))
+                .body("id", not(hasItem(tooSmallTableId)));
     }
 
     @ParameterizedTest(name = "{0} = {1}")
     @DisplayName("A missing or invalid parameter is 400 and is named")
     @CsvSource({"date,", "date, tomorrow", "time,", "time, 7pm", "partySize, 0", "partySize, 21", "partySize, many"})
     void refusesInvalidParameters(String parameter, String value) {
-        Map<String, String> query = new HashMap<>(Map.of("date", Reservation.valid().date(), "time", "19:00", "partySize", "2"));
+        Map<String, String> query = new HashMap<>(Map.of("date", firstParty.date(),
+                "time", firstParty.time(), "partySize", String.valueOf(firstParty.partySize())));
         if (value == null) {
             query.remove(parameter);
         } else {
