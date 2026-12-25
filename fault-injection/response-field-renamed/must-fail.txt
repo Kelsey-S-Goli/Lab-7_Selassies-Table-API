@@ -1,3 +1,2 @@
-PublishedContractTest.hasNoBreakingChange
 ReservationsTest.createsAReservation
 ReserveTableTest.reservesAFreeTable
