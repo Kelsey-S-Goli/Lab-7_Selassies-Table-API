@@ -14,12 +14,12 @@ The suite found these problems in the API. The brief does not allow changing the
    replays the 201, but the reservation it points to returns 404. The design note does not say what should happen, so
    no test asserts it either way.
 
-Items 1 and 2 are probed by `KnownGapsTest` and shown as skipped in every report. They do not fail the build, because a
-build that is always red gets ignored. When the API is fixed they turn into passes.
+Both cases in item 1 are probed by `KnownGapsTest` and shown as skipped in every report. They do not fail the build,
+because a build that is always red gets ignored. When the API is fixed they turn into passes.
 
 ## What is covered
 
-83 test cases across all 13 operations: happy paths, invalid input, unknown tables and reservations, taken tables,
+78 test cases across all 13 operations: happy paths, invalid input, unknown tables and reservations, taken tables,
 repeated requests and simultaneous requests. The [test plan](test-plan.md) lists them by operation.
 
 ## What is not covered
@@ -30,6 +30,8 @@ repeated requests and simultaneous requests. The [test plan](test-plan.md) lists
 - **Sittings that cross midnight.** The API compares times within one date only.
 - **Deleting a table that has reservations.** The contract does not say what should happen.
 - **Error message wording.** Only the named fields, and the id in most 404s, are checked, so that text can be improved.
+- **The document at `/v3/api-docs`.** Responses are checked against the corrected copy in `src/test/resources/contract`,
+  not against the live document.
 - **Load, security and authentication.** The API has no authentication.
 - **Concurrency is sampled, not proven.** The simultaneous tests catch a 100 ms gap between check and save (see the
   fault check). A much smaller gap could slip through a single run.
@@ -52,10 +54,8 @@ repeated requests and simultaneous requests. The [test plan](test-plan.md) lists
 - **New response fields** are ignored: bodies are checked for what the contract promises, never compared whole. This is
   tested, not assumed. The `waitlist-fields-added` check adds waitlist fields to a copy of the API and requires all
   tests to stay green.
-- **New endpoints** get a new test class that extends `ApiTest`. Add their schemas to `openapi.json` and use the same
+- **New endpoints** get a new test class that extends `BaseTest`. Add their schemas to `openapi.json` and use the same
   `conformsTo(...)` and `assertError(...)` helpers.
-- **The published contract check** allows additions and fails on removals, type changes and newly required request
-  fields.
 - **What would need a change:** if a full slot stops returning 409, for example by joining the waitlist automatically,
   the conflict tests will fail. They should, because that changes what the booking app was promised.
 
@@ -69,7 +69,7 @@ copies of the API, breaks each in one way, and requires the right tests to fail:
 | A retry saves a second reservation | Retry-safety tests fail |
 | The table-conflict check is removed | Conflict tests fail |
 | Check and save are no longer one step | Both simultaneous tests fail |
-| A response field is renamed | Contract tests fail |
+| A response field is renamed | Tests that read a reservation fail |
 | Waitlist fields are added | Nothing fails |
 
 **Value for the business:** the owner relies on this suite to stop the incident from recurring. This shows, on every

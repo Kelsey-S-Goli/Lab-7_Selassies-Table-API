@@ -44,7 +44,7 @@ Out of scope: load, security, and the API's own unit tests. See the [test note](
 ## The contract baseline
 
 The API generates its OpenAPI document at `/v3/api-docs`. That document is wrong about the ten original endpoints, so
-[`openapi.json`](../api-tests/src/test/resources/contract/openapi.json) is a copy with these corrections, which match
+[`openapi.json`](../src/test/resources/contract/openapi.json) is a copy with these corrections, which match
 how the API behaves and what its own Lab 6 tests assert:
 
 | Generated document says | Baseline says |
